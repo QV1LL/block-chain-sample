@@ -38,6 +38,9 @@ public class BlockChain
 
   public string? AddTransaction(Transaction transaction)
   {
+    if (transaction.IsCoinBase || transaction.From.Contains("COINBASE"))
+      return "Cannot directly add coinbase transaction";
+
     var result = ValidateTransaction(transaction, _memPool.Pending);
 
     if (result != null) return result;
@@ -51,13 +54,13 @@ public class BlockChain
 
   public string? MinePending(string minerAddress)
   {
-    var batch = _memPool.Peek(_maxTransactionsPerBlock);
+    var batch = _memPool.Peek(_maxTransactionsPerBlock - 1);
     var errorMessage = ValidateTransactions(batch);
 
     if (errorMessage != null)
       return $"There is an error in transaction while adding block: {errorMessage}";
 
-    var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(minerAddress, GetCurrentReward());
+    var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(minerAddress, GetCurrentReward(Chain.Count));
 
     var lastBlock = Chain[^1];
     var newBlock = new Block
@@ -70,6 +73,11 @@ public class BlockChain
       PreviousHash = lastBlock.Hash,
       DifficultyAtMining = Difficulty
     };
+
+    var result = ValidateBlockTransactions(newBlock, Chain);
+
+    if (result != null)
+      return result.Value.Message;
 
     newBlock.MerkleRoot = _hashingService.ComputeMerkleRoot(newBlock.Transactions);
     _miningService.MineBlock(newBlock, Difficulty);
@@ -146,9 +154,9 @@ public class BlockChain
       BlockChainDisplayService.DisplayInfo("No corrupted transactions found.");
   }
 
-  public decimal GetCurrentReward()
+  public decimal GetCurrentReward(int chainCount)
   {
-    int halvings = Chain.Count / _halvingInterval;
+    int halvings = chainCount / _halvingInterval;
 
     return (decimal)(_rewardCount * Math.Pow(0.5, halvings));
   }
@@ -174,8 +182,43 @@ public class BlockChain
 
       if (currentBlock.MerkleRoot != _hashingService.ComputeMerkleRoot(currentBlock.Transactions))
         return false;
+
+      if (i == 0 && (currentBlock.Transactions.Count != 0 || currentBlock.DifficultyAtMining != 1))
+        return false;
+
+      if (ValidateBlockTransactions(currentBlock, [.. Chain.Take(i)]) != null)
+        return false;
     }
     return true;
+  }
+
+  public (int BlockIndex, string Message, Guid? TransactionId)? GetFirstOrDefaultInvalidBlock()
+  {
+    for (int i = 1; i < Chain.Count; i++)
+    {
+      var currentBlock = Chain[i];
+      var previousBlock = Chain[i - 1];
+
+      if (currentBlock.Index == 0)
+        continue;
+
+      if (currentBlock.Hash != _hashingService.ComputeHash(currentBlock))
+        return (currentBlock.Index, "Invalid block hash", null);
+
+      if (currentBlock.PreviousHash != previousBlock.Hash)
+        return (currentBlock.Index, "Invalid block previous hash", null);
+
+      if (currentBlock.Hash[..currentBlock.DifficultyAtMining] != new string('0', currentBlock.DifficultyAtMining))
+        return (currentBlock.Index, "Invalid block hash difficulty", null);
+
+      if (currentBlock.MerkleRoot != _hashingService.ComputeMerkleRoot(currentBlock.Transactions))
+        return (currentBlock.Index, "Invalid block merkle root", null);
+
+      var result = ValidateBlockTransactions(currentBlock, [.. Chain.Take(i)]);
+      if (result != null)
+        return (currentBlock.Index, result.Value.Message, result.Value.Transaction?.Id);
+    }
+    return null;
   }
 
   public bool IsTransactionInChain(Guid id)
@@ -290,6 +333,42 @@ public class BlockChain
     return null;
   }
 
+  public (string Message, Transaction? Transaction)? ValidateBlockTransactions(Block block, List<Block> chain)
+  {
+    if (block.Transactions == null || block.Transactions.Count > _maxTransactionsPerBlock || block.Transactions.Count <= 0)
+      return ("Invalid block transactions count", null);
+
+    var rewardTransaction = block.Transactions.FirstOrDefault();
+
+    if (rewardTransaction == null ||
+        !rewardTransaction.IsCoinBase ||
+        rewardTransaction.Ammount != GetCurrentReward(chain.Count) ||
+        rewardTransaction.From != "COINBASE" ||
+        string.IsNullOrWhiteSpace(rewardTransaction.To))
+      return ("Invalid reward transaction", rewardTransaction);
+
+    var ids = chain.SelectMany(b => b.Transactions).Select(t => t.Id).ToHashSet();
+    var accepted = new List<Transaction>();
+
+    foreach (var tx in block.Transactions)
+    {
+      if (tx == rewardTransaction) continue;
+
+      if (tx.IsCoinBase || ids.Contains(tx.Id))
+        return ("Block cannot contain more that one coinbase transaction", tx);
+
+      var (isValid, _) = TransactionService.ValidateTransaction(tx);
+
+      if (!isValid) return ("Transaction is invalid", tx);
+
+      if (!_balanceService.HasSufficientBalance(tx.From, tx.Ammount, chain, accepted))
+        return ("Transaction has not sufficient balance", tx);
+
+      accepted.Add(tx);
+    }
+
+    return null;
+  }
   public string? ValidateTransaction(Transaction transaction, IEnumerable<Transaction> transactions)
   {
     var (isValid, errorMessage) = TransactionService.ValidateTransaction(transaction);

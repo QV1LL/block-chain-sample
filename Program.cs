@@ -3,6 +3,7 @@ using BlockChainSample.Models;
 using BlockChainSample.Services;
 using BlockChainSample.Ui.Menu;
 using BlockChainSample.Ui.Middlewares;
+using BlockChainSample.Ui.Middlewares.Audit;
 using BlockChainSample.Ui.Middlewares.Handlers;
 using BlockChainSample.UI.Middlewares;
 using BlockChainSample.UI.Middlewares.Handlers;
@@ -72,6 +73,14 @@ public class Program
         .Use<ShowBlockchainMiddleware>())
       .AddItem("Check blockchain", item => item
         .Use<CheckBlockchainMiddleware>())
+      .AddItem("Audit blockchain", item => item
+        .Use<CreateTestBlockChainMiddleware>()
+        .Use<CheckUserWithoutMoney>()
+        .Use<CheckMemPoolMiddleware>()
+        .Use<CheckCoinbaseTransactionSecurityMiddleware>()
+        .Use<CheckSignatureMiddleware>()
+        .Use<CheckRepeatTransactionMiddleware>()
+        .Use<DynamicDifficultyValidationMiddleware>())
       .AddItem("Repair blockchain", item => item
         .Use<PromptRepairStartIndexMiddleware>()
         .Use<RepairBlockchainMiddleware>())
