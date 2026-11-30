@@ -19,7 +19,6 @@ public class Program
     var memPool = container.Resolve<MemPool>();
     var p2pService = container.Resolve<P2PService>();
 
-
     var menu = new Menu(container)
       .SetHeader(() => $"Pending transactions: {memPool.Count}, listener port: {p2pService.Port}")
       .UseGlobal<ExceptionHandlingMiddleware>()
@@ -118,7 +117,14 @@ public class Program
       .AddItem("exit", "Type exit to exit", item => item
         .Use<ExitMenuMiddleware>());
 
-    await menu.RunAsync();
+    try
+    {
+      await menu.RunAsync();
+    }
+    finally
+    {
+      container.Resolve<BlockChain>().Persist();
+    }
   }
 
   private static ServiceContainer ConfigureServices()

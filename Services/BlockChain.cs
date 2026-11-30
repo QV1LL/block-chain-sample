@@ -69,6 +69,12 @@ public class BlockChain
     Persist();
   }
 
+  public void Persist()
+  {
+    if (!_persistenceEnabled || _store == null) return;
+    _store.Save(new BlockChainState { Difficulty = Difficulty, Chain = [.. Chain] });
+  }
+
   public string? AddTransaction(Transaction transaction)
   {
     if (transaction.IsCoinBase || transaction.From.Contains("COINBASE"))
@@ -476,11 +482,7 @@ public class BlockChain
     }
   }
 
-  private void Persist()
-  {
-    if (!_persistenceEnabled || _store == null) return;
-    _store.Save(new BlockChainState { Difficulty = Difficulty, Chain = [.. Chain] });
-  }
+
 
   private void RebuildExistingTransactions()
   {
