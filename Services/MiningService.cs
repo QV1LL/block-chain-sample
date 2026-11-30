@@ -7,6 +7,31 @@ public class MiningService(HashingService hashingService)
 {
   private readonly Lock _lock = new();
 
+  public void MineBlockSingleThread(Block block, int difficulty)
+  {
+    var target = new string('0', difficulty);
+    var stopwatch = Stopwatch.StartNew();
+    int nonce = 0;
+
+    while (true)
+    {
+      var possibleHash = hashingService.ComputeHash(block, nonce);
+
+      if (possibleHash.StartsWith(target))
+      {
+        stopwatch.Stop();
+
+        block.Nonce = nonce;
+        block.Hash = possibleHash;
+        block.MiningDuration = stopwatch.Elapsed.TotalSeconds;
+
+        return;
+      }
+
+      nonce++;
+    }
+  }
+
   public void MineBlock(Block block, int difficulty)
   {
     var target = new string('0', difficulty);

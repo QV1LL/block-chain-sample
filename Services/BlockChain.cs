@@ -14,6 +14,9 @@ public class BlockChain
   private readonly MemPool _memPool;
   private readonly int _maxTransactionsPerBlock = 8;
 
+  private readonly BlockChainStore? _store;
+  private bool _persistenceEnabled;
+
   private readonly int _adjustmentInterval = 3;
   private readonly int _targetBlockTime = 1;
 
@@ -26,14 +29,44 @@ public class BlockChain
       HashingService hashingService,
       MiningService miningService,
       BalanceService balanceService,
-      MemPool memPool)
+      MemPool memPool,
+      BlockChainStore? store = null)
   {
     _hashingService = hashingService;
     _miningService = miningService;
     _balanceService = balanceService;
     _memPool = memPool;
+    _store = store;
 
     AddGenesysBlock();
+  }
+
+  public void LoadFromDisk()
+  {
+    if (_store == null) return;
+
+    var state = _store.Load();
+    var valid = state is { Chain.Count: > 0 }
+                && state.Chain[0].Index == 0
+                && IsChainValid(state.Chain);
+
+    if (valid)
+    {
+      Chain = [.. state!.Chain];
+      Difficulty = state.Difficulty > 0
+        ? state.Difficulty
+        : Chain[^1].DifficultyAtMining;
+      RebuildExistingTransactions();
+      Console.WriteLine($"Blockchain restored from disk: {Chain.Count} blocks");
+    }
+    else
+    {
+      if (_store.Exists) _store.BackupCorrupt();
+      Console.WriteLine("No valid blockchain file found; starting from genesis.");
+    }
+
+    _persistenceEnabled = true;
+    Persist();
   }
 
   public string? AddTransaction(Transaction transaction)
@@ -50,6 +83,37 @@ public class BlockChain
     if (result != null) return result;
 
     return null;
+  }
+
+  public bool TryAddBlock(Block block)
+  {
+    var lastBlock = Chain.LastOrDefault();
+
+    if (block.Index != lastBlock?.Index + 1 || block.PreviousHash != lastBlock?.Hash)
+      return false;
+
+    if (ValidateBlockTransactions(block, Chain) != null)
+      return false;
+
+    Chain.Add(block);
+    _memPool.RemoveTransaction(block.Transactions);
+
+    return true;
+  }
+
+  public bool TryReplaceChain(List<Block> newChain)
+  {
+    if (newChain.Count <= Chain.Count) return false;
+
+    if (!IsChainValid(newChain)) return false;
+
+    if (newChain.Sum(x => x.DifficultyAtMining) < Chain.Sum(x => x.DifficultyAtMining))
+      return false;
+
+    Chain = [.. newChain];
+    _memPool.RemoveTransaction(_memPool.Pending);
+
+    return true;
   }
 
   public string? MinePending(string minerAddress)
@@ -161,12 +225,14 @@ public class BlockChain
     return (decimal)(_rewardCount * Math.Pow(0.5, halvings));
   }
 
-  public bool IsChainValid()
+  public bool IsChainValid(List<Block>? ownChain = null)
   {
-    for (int i = 1; i < Chain.Count; i++)
+    var chain = ownChain ?? Chain;
+
+    for (int i = 1; i < chain.Count; i++)
     {
-      var currentBlock = Chain[i];
-      var previousBlock = Chain[i - 1];
+      var currentBlock = chain[i];
+      var previousBlock = chain[i - 1];
 
       if (currentBlock.Index == 0)
         continue;
@@ -186,7 +252,7 @@ public class BlockChain
       if (i == 0 && (currentBlock.Transactions.Count != 0 || currentBlock.DifficultyAtMining != 1))
         return false;
 
-      if (ValidateBlockTransactions(currentBlock, [.. Chain.Take(i)]) != null)
+      if (ValidateBlockTransactions(currentBlock, [.. chain.Take(i)]) != null)
         return false;
     }
     return true;
@@ -410,12 +476,24 @@ public class BlockChain
     }
   }
 
+  private void Persist()
+  {
+    if (!_persistenceEnabled || _store == null) return;
+    _store.Save(new BlockChainState { Difficulty = Difficulty, Chain = [.. Chain] });
+  }
+
+  private void RebuildExistingTransactions()
+  {
+    _existingTransactions.Clear();
+    _existingTransactions.AddRange(Chain.SelectMany(b => b.Transactions));
+  }
+
   private void AddGenesysBlock()
   {
     var genesysBlock = new Block
     {
       Index = 0,
-      TimeStamp = DateTime.UtcNow,
+      TimeStamp = DateTime.UnixEpoch,
       Transactions = [],
       TransactionHashesAtAdd = [],
       PreviousHash = "0",
@@ -423,7 +501,7 @@ public class BlockChain
     };
 
     genesysBlock.MerkleRoot = _hashingService.ComputeMerkleRoot(genesysBlock.Transactions);
-    _miningService.MineBlock(genesysBlock, Difficulty);
+    _miningService.MineBlockSingleThread(genesysBlock, Difficulty);
     Chain.Add(genesysBlock);
   }
 }

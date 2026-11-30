@@ -8,7 +8,7 @@ public class HashingService
 {
   public string ComputeHash(Block block, int? nonce = null)
   {
-    var blockData = $"{block.Index}{block.TimeStamp}{block.DifficultyAtMining}{block.MerkleRoot}{string.Join('|', block.TransactionHashesAtAdd)}{block.PreviousHash}{nonce ?? block.Nonce}";
+    var blockData = $"{block.Index}{block.TimeStamp:O}{block.DifficultyAtMining}{block.MerkleRoot}{string.Join('|', block.TransactionHashesAtAdd)}{block.PreviousHash}{nonce ?? block.Nonce}";
 
     return ComputeHash(blockData);
   }

@@ -5,9 +5,9 @@ using BlockChainSample.Ui.Menu;
 
 namespace BlockChainSample.Ui.Middlewares.Handlers;
 
-public class AddTransactionMiddleware(BlockChain blockChain) : IMenuMiddleware
+public class AddTransactionMiddleware(BlockChain blockChain, P2PService p2pService) : IMenuMiddleware
 {
-  public Task<MenuResult> InvokeAsync(MenuContext context, MenuDelegate next)
+  public async Task<MenuResult> InvokeAsync(MenuContext context, MenuDelegate next)
   {
     var fromWallet = context.Get<Wallet>(WalletKeys.FromWallet);
     var toWallet = context.Get<Wallet>(WalletKeys.ToWallet);
@@ -21,14 +21,16 @@ public class AddTransactionMiddleware(BlockChain blockChain) : IMenuMiddleware
     );
 
     if (errorMessage != null)
-      return Task.FromResult(MenuResult.Fail($"Error while adding transaction: {errorMessage}"));
+      return MenuResult.Fail($"Error while adding transaction: {errorMessage}");
 
     var result = blockChain.AddTransaction(transaction!);
 
     if (result != null)
-      return Task.FromResult(MenuResult.Fail($"Error while adding transaction: {result}"));
+      return MenuResult.Fail($"Error while adding transaction: {result}");
 
-    return Task.FromResult(MenuResult.Ok("Transaction added to pending list."));
+    await p2pService.BroadcastBlockChainElement(transaction, "TRANSACTION");
+
+    return MenuResult.Ok("Transaction added to pending list.");
   }
 }
 

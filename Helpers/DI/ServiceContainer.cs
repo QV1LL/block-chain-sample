@@ -9,9 +9,9 @@ public class ServiceContainer
     _services[typeof(TService)] = new ServiceDescriptor(typeof(TService), typeof(TImplementation), Lifetime.Singleton);
   }
 
-  public void RegisterSingleton<TService>(Func<TService> getInstance) where TService : notnull
+  public void RegisterSingleton<TService>(Func<ServiceContainer, TService> getInstance) where TService : notnull
   {
-    _services[typeof(TService)] = new ServiceDescriptor(typeof(TService), getInstance());
+    _services[typeof(TService)] = new ServiceDescriptor(typeof(TService), getInstance(this));
   }
 
   public void RegisterTransient<TService, TImplementation>() where TImplementation : TService

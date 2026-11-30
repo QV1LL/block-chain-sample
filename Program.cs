@@ -1,4 +1,5 @@
-﻿using BlockChainSample.Helpers.DI;
+﻿using System.Net.Sockets;
+using BlockChainSample.Helpers.DI;
 using BlockChainSample.Models;
 using BlockChainSample.Services;
 using BlockChainSample.Ui.Menu;
@@ -16,9 +17,11 @@ public class Program
   {
     var container = ConfigureServices();
     var memPool = container.Resolve<MemPool>();
+    var p2pService = container.Resolve<P2PService>();
+
 
     var menu = new Menu(container)
-      .SetHeader(() => $"Pending transactions: {memPool.Count}")
+      .SetHeader(() => $"Pending transactions: {memPool.Count}, listener port: {p2pService.Port}")
       .UseGlobal<ExceptionHandlingMiddleware>()
 
       .AddItem("Add transaction", item => item
@@ -86,6 +89,8 @@ public class Program
         .Use<RepairBlockchainMiddleware>())
       .AddItem("Broke random block", item => item
         .Use<BreakRandomBlockMiddleware>())
+      .AddItem("Sync block chain", item => item
+        .Use<SyncChainMiddleware>())
 
       .AddItem("Find wallet by name", item => item
         .Use<PromptTargetWalletNameMiddleware>()
@@ -104,6 +109,12 @@ public class Program
         .Use<ResolveOrCreateSingleWalletMiddleware>()
         .Use<PrintTransactionsHistoryMiddleware>())
 
+      .AddItem("Add peer", item => item
+        .Use<PromptPortMiddleware>()
+        .Use<AddPeerMiddleware>())
+      .AddItem("Show peers", item => item
+        .Use<ShowConnectedPeersMiddleware>())
+
       .AddItem("exit", "Type exit to exit", item => item
         .Use<ExitMenuMiddleware>());
 
@@ -114,6 +125,7 @@ public class Program
   {
     var container = new ServiceContainer();
 
+    container.RegisterSingleton(_ => new BlockChainStore());
     container.RegisterTransient<HashingService, HashingService>();
     container.RegisterTransient<MiningService, MiningService>();
     container.RegisterTransient<BalanceService, BalanceService>();
@@ -121,6 +133,18 @@ public class Program
     container.RegisterSingleton<WalletService, WalletService>();
     container.RegisterSingleton<BlockChain, BlockChain>();
     container.RegisterSingleton<MemPool, MemPool>();
+    container.RegisterSingleton((container) =>
+    {
+      var blockChain = container.Resolve<BlockChain>();
+      var memPool = container.Resolve<MemPool>();
+      var tcpListener = new TcpListener(System.Net.IPAddress.Any, 0);
+      blockChain.LoadFromDisk();
+
+      var p2pService = new P2PService(blockChain, memPool, tcpListener);
+      _ = p2pService.ListenAsync();
+
+      return p2pService;
+    });
 
     return container;
   }
