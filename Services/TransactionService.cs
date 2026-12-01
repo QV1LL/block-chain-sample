@@ -8,12 +8,22 @@ public static class TransactionService
 {
   public static (string? errorMessage, Transaction? transaction) CreateTransaction(Wallet sender, string from, string to, decimal ammount)
   {
+    if (!sender.HasPrivateKey)
+      return ("Sender wallet does not have a private key and cannot sign transactions.", null);
+
     var transaction = new Transaction(from, ammount, to)
     {
       SenderPublicKey = sender.PublicKey
     };
 
-    transaction.Signature = sender.Sign(transaction.GetDataToSign());
+    try
+    {
+      transaction.Signature = sender.Sign(transaction.GetDataToSign());
+    }
+    catch (Exception ex)
+    {
+      return ($"Failed to sign transaction: {ex.Message}", null);
+    }
 
     return (null, transaction);
   }

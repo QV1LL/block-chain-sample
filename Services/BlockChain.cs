@@ -116,8 +116,23 @@ public class BlockChain
     if (newChain.Sum(x => x.DifficultyAtMining) < Chain.Sum(x => x.DifficultyAtMining))
       return false;
 
+    var newIds = newChain
+      .SelectMany(b => b.Transactions)
+      .Select(t => t.Id)
+      .ToHashSet();
+
+    var droppedTransactions = Chain
+      .SelectMany(b => b.Transactions)
+      .Where(t => !t.IsCoinBase && !newIds.Contains(t.Id))
+      .ToList();
+
     Chain = [.. newChain];
-    _memPool.RemoveTransaction(_memPool.Pending);
+    RebuildExistingTransactions();
+
+    _memPool.RemoveTransaction(newChain.SelectMany(b => b.Transactions));
+
+    foreach (var transaction in droppedTransactions)
+      _memPool.ReAddTransaction(transaction);
 
     return true;
   }

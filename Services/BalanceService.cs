@@ -2,23 +2,24 @@ using BlockChainSample.Models;
 
 namespace BlockChainSample.Services;
 
-public class BalanceService
+public class BalanceService(MemPool memPool)
 {
   public decimal GetBalance(string address, List<Block> chain)
   {
     var balance = 0m;
 
-    foreach (var block in chain)
+    foreach (var transaction in chain.SelectMany(b => b.Transactions))
     {
-      foreach (var transaction in block.Transactions)
-      {
-        if (transaction.To == address)
-          balance += transaction.Ammount;
+      if (transaction.To == address)
+        balance += transaction.Ammount;
 
-        if (transaction.From == address)
-          balance -= transaction.Ammount;
-      }
+      if (transaction.From == address)
+        balance -= transaction.Ammount;
     }
+
+    foreach (var transaction in memPool.Pending)
+      if (transaction.From == address)
+        balance -= transaction.Ammount;
 
     return balance;
   }

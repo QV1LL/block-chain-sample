@@ -7,5 +7,7 @@ public static class WalletKeys
   public const string ResolvedWallet = "Wallet.Resolved";
   public const string FromWallet = "Wallet.From";
   public const string ToWallet = "Wallet.To";
+  public const string PublicKey = "Wallet.PublicKey";
+  public const string PrivateKey = "Wallet.PrivateKey";
 }
 

@@ -27,13 +27,13 @@ public class Program
         .Use<PromptFromMiddleware>()
         .Use<PromptToMiddleware>()
         .Use<PromptAmountMiddleware>()
-        .Use<ResolveOrCreateTransferWalletsMiddleware>()
+        .Use<ResolveTransferWalletsMiddleware>()
         .Use<AddTransactionMiddleware>())
       .AddItem("Add invalid transaction", item => item
         .Use<PromptFromMiddleware>()
         .Use<PromptToMiddleware>()
         .Use<PromptAmountMiddleware>()
-        .Use<ResolveOrCreateTransferWalletsMiddleware>()
+        .Use<ResolveTransferWalletsMiddleware>()
         .Use<AddInvalidTransactionMiddleware>())
       .AddItem("Clear pending transactions", item => item
         .Use<ClearPendingTransactionsMiddleware>())
@@ -69,7 +69,7 @@ public class Program
 
       .AddItem("Add block", item => item
         .Use<PromptTargetWalletNameMiddleware>()
-        .Use<ResolveOrCreateSingleWalletMiddleware>()
+        .Use<ResolveWalletMiddleware>()
         .Use<AddBlockMiddleware>())
       .AddItem("Show blockchain", item => item
         .Use<ShowBlockchainMiddleware>())
@@ -91,6 +91,14 @@ public class Program
       .AddItem("Sync block chain", item => item
         .Use<SyncChainMiddleware>())
 
+      .AddItem("Create wallet", item => item
+        .Use<PromptTargetWalletNameMiddleware>()
+        .Use<CreateWalletMiddleware>())
+      .AddItem("Insert wallet", item => item
+        .Use<PromptTargetWalletNameMiddleware>()
+        .Use<PromptPublicKeyMiddleware>()
+        .Use<PromptPrivateKeyMiddleware>()
+        .Use<InsertWalletMiddleware>())
       .AddItem("Find wallet by name", item => item
         .Use<PromptTargetWalletNameMiddleware>()
         .Use<FindWalletByNameMiddleware>())
@@ -101,11 +109,11 @@ public class Program
         .Use<PrintAllWalletsMiddleware>())
       .AddItem("Check wallet balance", item => item
         .Use<PromptTargetWalletNameMiddleware>()
-        .Use<ResolveOrCreateSingleWalletMiddleware>()
+        .Use<ResolveWalletMiddleware>()
         .Use<CheckWalletBalanceMiddleware>())
       .AddItem("Print transactions history", item => item
         .Use<PromptTargetWalletNameMiddleware>()
-        .Use<ResolveOrCreateSingleWalletMiddleware>()
+        .Use<ResolveWalletMiddleware>()
         .Use<PrintTransactionsHistoryMiddleware>())
 
       .AddItem("Add peer", item => item

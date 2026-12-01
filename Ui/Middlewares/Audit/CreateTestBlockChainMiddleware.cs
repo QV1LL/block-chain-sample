@@ -11,8 +11,8 @@ public class CreateTestBlockChainMiddleware : IMenuMiddleware
   {
     var hashingService = new HashingService();
     var miningService = new MiningService(hashingService);
-    var balanceService = new BalanceService();
     var memPool = new MemPool();
+    var balanceService = new BalanceService(memPool);
 
     var blockChain = new BlockChain(
         hashingService,

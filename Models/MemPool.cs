@@ -28,6 +28,15 @@ public class MemPool
     return null;
   }
 
+  public void ReAddTransaction(Transaction transaction)
+  {
+    if (transaction.IsCoinBase) return;
+    if (_pending.Any(p => p.Id == transaction.Id)) return;
+
+    transaction.AddedAt = DateTime.Now;
+    _pending.Add(transaction);
+  }
+
   public IEnumerable<Transaction> Peek(int maxCount)
   {
     var overdueTransactions = _pending.Where(p => DateTime.Now - p.AddedAt > TimeSpan.FromMinutes(_maxTransactionLifetimeInMinutes));

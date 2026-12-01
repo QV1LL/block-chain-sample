@@ -4,11 +4,14 @@ namespace BlockChainSample.Services.Display;
 
 public static class WalletsDisplayService
 {
-  public static void DisplayWallet(Wallet wallet)
+  public static void DisplayWallet(Wallet wallet, bool includePrivateKey = false)
   {
     Console.WriteLine($"Name: {wallet.Name}");
     Console.WriteLine($"Address: {wallet.Address}");
-    Console.WriteLine($"Public Key: {string.Concat(Convert.ToBase64String(wallet.PublicKey))}");
+    Console.WriteLine($"Public Key: {Convert.ToBase64String(wallet.PublicKey)}");
+
+    if (includePrivateKey)
+      Console.WriteLine($"Private Key: {(wallet.HasPrivateKey ? Convert.ToBase64String(wallet.PrivateKey!) : "(not set)")}");
   }
   public static void DisplayWallets(IEnumerable<Wallet> wallets)
   {
