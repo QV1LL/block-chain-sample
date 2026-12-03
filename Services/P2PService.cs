@@ -175,6 +175,8 @@ public class P2PService(BlockChain blockChain, MemPool memPool, TcpListener list
 
           if (result != null) Console.WriteLine(result);
 
+          await BroadcastBlockChainElement(transaction, "TRANSACTION");
+
           break;
         }
 
